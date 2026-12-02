@@ -1,0 +1,15 @@
+{
+  "station": "PS-02",
+  "revision": 2,
+  "sample_count": 160,
+  "structure": "vib-linreg-v1",
+  "weights": {
+    "W": [
+      0.366957,
+      0.199848,
+      0.001654,
+      0.039248
+    ],
+    "b": 0.02233
+  }
+}
