@@ -94,7 +94,7 @@
   <section class="card full">
     <h2>历史轮次与发布来源</h2>
     <table><thead><tr>
-      <th>轮次</th><th>状态</th><th>开启时间</th><th>封轮时间</th><th>上报/站点数</th><th>发布所用站号与修订（样本数）</th><th>权重</th>
+      <th>轮次</th><th>状态</th><th>开启时间</th><th>封轮时间</th><th>上报/站点数</th><th>发布所用站号与修订（样本数）</th><th>权重</th><th>按轮次查上报</th>
     </tr></thead><tbody id="roundBody"></tbody></table>
   </section>
 
@@ -170,7 +170,12 @@ async function loadAll() {
       <td>${r.status === "open" ? "开放中" : "已封轮"}</td>
       <td>${esc(r.opened_at)}</td><td>${esc(r.sealed_at || "")}</td>
       <td>${r.report_count} / ${r.station_count}</td><td>${src}</td>
-      <td><a href="/api/rounds/${r.round_no}/weights">下载</a></td></tr>`;
+      <td><a href="/api/rounds/${r.round_no}/weights">下载</a></td>
+      <td><details ontoggle="loadRoundReports(this, ${r.round_no})">
+        <summary>查上报</summary>
+        <div class="mono" style="margin-top:6px" data-reports>${r.report_count === 0
+          ? '<span class="muted">该轮暂无上报</span>' : "加载中…"}</div>
+      </details></td></tr>`;
   }).join("");
 
   $("rejectBody").innerHTML = s.rejections.length ? s.rejections.map(x => `
@@ -202,6 +207,30 @@ async function publish() {
     toast(`发布成功：第 ${r.sealed_round} 轮封存，第 ${r.new_round} 轮已开启\n使用权重：${used}`, "ok");
   } catch (e) { toast("发布失败（现场已保留，可重试）：" + e.message, "err"); }
   finally { await loadAll(); }
+}
+async function loadRoundReports(el, roundNo) {
+  if (!el.open || el.dataset.loaded) return;
+  const box = el.querySelector("[data-reports]");
+  try {
+    const data = await api(`/api/rounds/${roundNo}/reports`);
+    if (!data.reports.length) {
+      box.innerHTML = '<span class="muted">该轮暂无上报</span>';
+    } else {
+      box.innerHTML = data.reports.map(x =>
+        `<div class="${x.status === "superseded" ? "tag-superseded" : "tag-accepted"}">` +
+        esc(`${x.station_id} r${x.revision} n=${x.sample_count} [${x.status}] ` +
+            `${short(x.weight_sha256, 10)} ${x.created_at}`) + "</div>").join("");
+      const latest = Object.values(data.latest_accepted);
+      if (latest.length) {
+        box.innerHTML += '<div style="margin-top:6px">最新已接纳：' +
+          latest.map(x => esc(`${x.station_id}(r${x.revision},n=${x.sample_count})`))
+            .join(" ") + "</div>";
+      }
+    }
+    el.dataset.loaded = "1";
+  } catch (e) {
+    box.innerHTML = '<span class="reason">查询失败：' + esc(e.message) + "</span>";
+  }
 }
 loadAll().catch(e => toast("初始化失败：" + e.message, "err"));
 </script>
